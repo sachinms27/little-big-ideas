@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Little Big Ideas
 
-## Getting Started
+Personalized stories that help kids grow in emotional intelligence, with a long-term memory layer (Mem0) that makes each day's story and quiz fit the child better than the last.
 
-First, run the development server:
+## How it works
+
+1. **Parent** enters an idea for today's story (something that happened, a feeling, a lesson).
+2. The app asks the parent 3-5 follow-up questions, informed by what memory already holds.
+3. An LLM writes a short illustrated story and a reflection quiz. There are no right or wrong answers: each option reveals a way of reasoning, and the child explains why they picked it.
+4. The parent's input and the child's choices and reasoning are distilled into observations and stored in **Mem0**.
+5. The next story, questionnaire and quiz all recall that memory. The Insights page shows what is remembered and how it shaped each story.
+
+## Run it
 
 ```bash
+npm install
+cp .env.example .env.local   # then fill in keys
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Requires Node 20+. Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Configuration (`.env.local`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Purpose |
+|---|---|
+| `MEM0_API_KEY` | Memory layer. Without it, memory falls back to a local JSON file. |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` | Text LLM (first one set wins). With none set, the app runs on canned mock text. |
+| `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Override for any OpenAI-compatible endpoint (OpenRouter, Groq). |
+| `IMAGE_PROVIDER` | `openai`, `gemini`, or `svg` (pictures drawn by the text LLM). |
 
-## Learn More
+## Layout
 
-To learn more about Next.js, take a look at the following resources:
+- `prompts/` - the three system prompts (parent questions, story and quiz, memory extraction). Plain Markdown, re-read on every request. Keep the JSON shape at the bottom of each file.
+- `lib/memory/` - memory adapter (Mem0, local fallback).
+- `lib/pipeline.ts` - the parent-questions, story and quiz-submission flows.
+- `app/` - Next.js pages (`parent`, `kid`, `insights`) and API routes.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+App state (children, stories, cached illustrations) is stored in `.data/`, which is not committed.

@@ -1,69 +1,120 @@
-import Image from "next/image";
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Button, Card, ErrorNote, Shell } from "@/components/ui";
+import { api } from "@/lib/client";
+import type { Child } from "@/lib/types";
+
+type ChildRow = Child & { storyCount: number; latestStoryId?: string };
+type Status = { llm: string; llmMock: boolean; memory: string; images: string };
 
 export default function Home() {
+  const [children, setChildren] = useState<ChildRow[] | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [name, setName] = useState("");
+  const [age, setAge] = useState("6");
+  const [error, setError] = useState("");
+
+  const refresh = () => api<ChildRow[]>("/api/children").then(setChildren).catch((e) => setError(e.message));
+
+  useEffect(() => {
+    refresh();
+    api<Status>("/api/status").then(setStatus).catch(() => {});
+  }, []);
+
+  async function addChild(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    try {
+      await api("/api/children", { name, age: Number(age) });
+      setName("");
+      await refresh();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <Shell>
+      <section className="mb-8">
+        <h1 className="font-display text-4xl font-semibold leading-tight">
+          Stories that grow with your child
+        </h1>
+        <p className="mt-3 max-w-xl text-lg text-ink/70">
+          Tell us about today. We write a picture story about feelings and choices, listen to how
+          your child thinks about it, and remember, so tomorrow&apos;s story fits even better.
+        </p>
+      </section>
+
+      {status?.llmMock && (
+        <p className="mb-6 rounded-xl bg-sun/40 px-4 py-3 text-sm font-semibold">
+          Demo mode: no LLM key is set, so stories use canned text. Add a key to .env.local and
+          restart.
+        </p>
+      )}
+
+      <div className="space-y-4">
+        {children?.map((child) => (
+          <Card key={child.id} className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-display text-2xl font-medium">{child.name}</h2>
+              <p className="text-sm text-ink/60">
+                Age {child.age} · {child.storyCount} {child.storyCount === 1 ? "story" : "stories"}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/parent/${child.id}`}>
+                <Button>New story</Button>
+              </Link>
+              {child.latestStoryId && (
+                <Link href={`/kid/${child.latestStoryId}`}>
+                  <Button variant="ghost">Read latest</Button>
+                </Link>
+              )}
+              <Link href={`/insights/${child.id}`}>
+                <Button variant="ghost">Insights</Button>
+              </Link>
+            </div>
+          </Card>
+        ))}
+
+        <Card>
+          <h2 className="mb-3 font-display text-xl font-medium">
+            {children?.length ? "Add another child" : "Start by adding your child"}
+          </h2>
+          <form onSubmit={addChild} className="flex flex-wrap gap-3">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="First name"
+              className="min-w-40 flex-1 rounded-xl bg-cream px-4 py-3 outline-none ring-2 ring-transparent focus:ring-sun"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            <select
+              value={age}
+              onChange={(e) => setAge(e.target.value)}
+              className="rounded-xl bg-cream px-4 py-3 outline-none"
+              aria-label="Age"
+            >
+              {[3, 4, 5, 6, 7, 8, 9, 10].map((a) => (
+                <option key={a} value={a}>
+                  Age {a}
+                </option>
+              ))}
+            </select>
+            <Button type="submit" disabled={!name.trim()}>
+              Add
+            </Button>
+          </form>
+          {error && <ErrorNote message={error} />}
+        </Card>
+      </div>
+
+      {status && (
+        <p className="mt-8 text-xs text-ink/50">
+          Memory layer: {status.memory} · Text: {status.llm} · Illustrations: {status.images}
+        </p>
+      )}
+    </Shell>
   );
 }
